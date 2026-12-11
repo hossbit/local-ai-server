@@ -296,8 +296,8 @@ ui_cmd() {
   registry="$(api_key_registry_path)"
   if [ -f "$registry" ] && api_key_active_secrets "$registry" | grep . >/dev/null; then
     echo
-    echo "API-key auth is enabled. When the browser prompts for credentials,"
-    echo "leave the username blank and use your saved API key as the password."
+    echo "API-key auth is enabled. Sign in with your saved API key. (llama-swap older"
+    echo "than v281 shows a browser prompt: leave the username blank, key as password.)"
     echo "Need a new key? Run 'localai key create browser'; the secret is shown once."
   fi
 

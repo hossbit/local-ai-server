@@ -317,8 +317,8 @@ llama.cpp chat UI for a specific model:
   http://127.0.0.1:11435/upstream/MODEL_ID/
   (run 'localai ui MODEL_ID', or 'localai models' for exact IDs)
 
-API-key auth is enabled. When the browser prompts for credentials,
-leave the username blank and use your saved API key as the password.
+API-key auth is enabled. Sign in with your saved API key. (llama-swap older
+than v281 shows a browser prompt: leave the username blank, key as password.)
 Need a new key? Run 'localai key create browser'; the secret is shown once.
 
 $ localai ui Qwen2.5-Coder-7B-Instruct-Q4_K_M
@@ -358,8 +358,9 @@ live generation statistics.
 create a new one with `localai key create browser`.
 
 Open the printed URL in a browser. If API-key auth is enabled ([API
-keys](#api-keys)), the browser's login prompt wants the username left
-blank and an active key as the password.
+keys](#api-keys)), enter an active key in the sign-in form. llama-swap older than
+v281 shows the browser's login prompt instead: leave the username blank and use
+the key as the password.
 
 ## Service and helper commands
 

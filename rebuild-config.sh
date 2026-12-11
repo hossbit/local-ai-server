@@ -174,7 +174,7 @@ validate_spec_type() {
   local value="$2"
 
   case "$value" in
-    ""|none|draft-simple|draft-eagle3|draft-mtp|draft-dflash|draft-dspark|ngram-simple|ngram-map-k|ngram-map-k4v|ngram-mod|ngram-cache) ;;
+    ""|none|draft-simple|draft-eagle3|draft-mtp|draft-dflash|draft-dflash2|draft-dspark|draft-lilicorr|ngram-simple|ngram-map-k|ngram-map-k4v|ngram-mod|ngram-cache) ;;
     *)
       echo "Error: $name has an unsupported value: $value" >&2
       exit 1
