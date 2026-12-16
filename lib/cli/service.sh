@@ -51,7 +51,7 @@ autostart_state() {
 
 autostart_cmd() {
   local action="${1:-status}" enabled linger user
-  [ "$#" -le 1 ] || fail "usage: localai autostart [on|off|status]"
+  [ "$#" -le 1 ] || usage_error autostart "unexpected argument: $2"
   has_user_service || fail "autostart needs the LocalAI systemd user service; it was not found."
   user="$(id -un)"
 
@@ -96,7 +96,7 @@ autostart_cmd() {
       fi
       ;;
     *)
-      fail "usage: localai autostart [on|off|status]"
+      usage_error autostart "unknown setting: $action (use on, off or status)"
       ;;
   esac
 }
@@ -137,7 +137,7 @@ check_cmd() {
   if [ "$#" -eq 1 ] && [ "${1:-}" = "--chat" ]; then
     chat=1
   elif [ "$#" -gt 0 ]; then
-    fail "usage: localai check [--chat]"
+    usage_error check "unexpected argument: $1"
   fi
 
   pid_status
@@ -205,10 +205,33 @@ check_cmd() {
 # the unit's start/stop lines, and distributions with a volatile journal (no
 # /var/log/journal, the RHEL family default) keep no user journal at all.
 logs_cmd() {
+  local follow=1 lines=""
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --no-follow) follow=0 ;;
+      -n|--lines)
+        [[ "${2:-}" =~ ^[0-9]+$ ]] || usage_error logs "$1 needs a number of lines"
+        lines="$2"
+        shift
+        ;;
+      --lines=*)
+        lines="${1#--lines=}"
+        [[ "$lines" =~ ^[0-9]+$ ]] || usage_error logs "--lines needs a number of lines"
+        ;;
+      *) usage_error logs "unexpected argument: $1" ;;
+    esac
+    shift
+  done
+
+  mkdir -p "$(dirname "$LOG_FILE")"
+  touch "$LOG_FILE"
+  if [ "$follow" -eq 0 ]; then
+    tail -n "${lines:-50}" "$LOG_FILE"
+    return 0
+  fi
   if has_user_service; then
     echo "Following $LOG_FILE (service start/stop events: journalctl --user -u $SERVICE_UNIT)" >&2
   fi
-  mkdir -p "$(dirname "$LOG_FILE")"
-  touch "$LOG_FILE"
-  tail -f "$LOG_FILE"
+  tail -n "${lines:-10}" -f "$LOG_FILE"
 }

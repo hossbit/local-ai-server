@@ -76,14 +76,27 @@ if [ "$#" -gt 0 ]; then
   shift
 fi
 
+# -h/--help (or a lone "help") shows a command's usage instead of running it,
+# so `localai stop --help` can never stop the service.
+case "$COMMAND" in
+  help|-h|--help) ;;
+  *)
+    if command_wants_help "$COMMAND" "$@" && command_usage "$COMMAND"; then
+      exit 0
+    fi
+    ;;
+esac
+
 case "$COMMAND" in
   start|stop|restart)
+    reject_extra_args "$COMMAND" "$@"
     service_cmd "$COMMAND"
     ;;
   reload)
     reload_cmd "$@"
     ;;
   status)
+    reject_extra_args status "$@"
     status_cmd
     ;;
   autostart)
@@ -99,10 +112,10 @@ case "$COMMAND" in
     check_cmd "$@"
     ;;
   logs)
-    logs_cmd
+    logs_cmd "$@"
     ;;
   models)
-    models_cmd
+    models_cmd "$@"
     ;;
   ui)
     ui_cmd "$@"
@@ -132,6 +145,7 @@ case "$COMMAND" in
     rollback_cmd "$@"
     ;;
   version)
+    reject_extra_args version "$@"
     version_cmd
     ;;
   uninstall)
@@ -142,7 +156,10 @@ case "$COMMAND" in
     ;;
   *)
     echo "Unknown command: $COMMAND" >&2
-    usage >&2
+    if hint="$(suggest_command "$COMMAND")"; then
+      echo "Did you mean: localai $hint?" >&2
+    fi
+    echo "Run 'localai help' to see the commands." >&2
     exit 2
     ;;
 esac

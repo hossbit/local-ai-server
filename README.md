@@ -377,8 +377,8 @@ Most users only need these:
 | `localai add SOURCE` | Link a local GGUF file or folder, or download `ORG/REPO:QUANT` from Hugging Face. |
 | `localai doctor` | Find problems with the install, models, service and API. `--chat` also sends a short chat request. |
 | `localai backend` | List backends, or choose one with `localai backend use cuda`. |
-| `localai logs` | Follow the server log (`~/ai/logs/llama-swap.log`). |
-| `localai models` | List installed `.gguf` models and show loaded state when the API is reachable. |
+| `localai logs` | Follow the server log (`~/ai/logs/llama-swap.log`); `--no-follow` prints the end and exits, `-n N` sets the lines. |
+| `localai models` | List installed `.gguf` models and show loaded state when the API is reachable; `--json` prints the list for scripts. |
 | `localai ui [--open] [MODEL]` | Print a dashboard or model chat URL; optionally open it in your desktop browser. |
 | `localai suggest` | Suggest runtime settings from installed model sizes and detected hardware. |
 | `localai load MODEL` | Warm one model. |
@@ -389,7 +389,7 @@ Most users only need these:
 | `localai version` | Show component versions. |
 | `localai uninstall` | Remove helper files; models are kept by default. |
 
-`localai help` shows the common commands and `localai help --all` shows every one.
+`localai help` shows the common commands and `localai help --all` shows every one. `localai COMMAND --help` (or `localai help COMMAND`) shows one command's options and never runs it; a mistyped command suggests the closest one.
 Older names (`check`, `switch`, `rollback`) still work.
 
 ### Safe updates

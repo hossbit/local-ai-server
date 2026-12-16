@@ -38,7 +38,7 @@ reload_report_model_diff() {
 reload_cmd() {
   local rebuild candidate candidate_keys config_same=0 keys_same=0
 
-  [ "$#" -eq 0 ] || fail "usage: localai reload"
+  [ "$#" -eq 0 ] || usage_error reload "unexpected argument: $1"
 
   rebuild="$BIN_DIR/rebuild-config.sh"
   [ -x "$rebuild" ] || fail "missing helper: $rebuild"
@@ -123,7 +123,7 @@ version_cmd() {
   fi
 
   if [ -x "$LLAMA_SWAP_BIN" ]; then
-    "$LLAMA_SWAP_BIN" --version 2>&1 | awk 'NR == 1 {print "llama-swap: " $0; exit}' || true
+    "$LLAMA_SWAP_BIN" --version 2>&1 | awk 'NR == 1 {sub(/^version: /, ""); print "llama-swap: " $0; exit}' || true
   else
     echo "llama-swap: not installed"
   fi
@@ -148,7 +148,7 @@ localai_service_running() {
 rollback_cmd() {
   local snap pending was_running=0
 
-  [ "$#" -eq 0 ] || fail "usage: localai update --rollback"
+  [ "$#" -eq 0 ] || usage_error rollback "unexpected argument: $1"
   snap="$(localai_previous_dir)"
   pending="$snap.pending"
   if [ -d "$pending" ]; then

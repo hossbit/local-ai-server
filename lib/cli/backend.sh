@@ -19,12 +19,19 @@ backend_cmd() {
 
   [ "$#" -eq 0 ] || shift
 
+  # `localai backend use --help` shows the overview rather than treating
+  # "--help" as a backend name.
+  case "${1:-}" in
+    -h|--help) backend_usage; return 0 ;;
+  esac
+
   case "$sub" in
     list) backend_list_cmd "$@" ;;
     use) switch_cmd "$@" ;;
     install) backend_install_cmd "$@" ;;
     help|-h|--help) backend_usage ;;
     *)
+      echo "Error: unknown backend command: $sub" >&2
       backend_usage >&2
       return 2
       ;;
@@ -34,7 +41,7 @@ backend_cmd() {
 backend_list_cmd() {
   local active="" backend dir size version details
 
-  [ "$#" -eq 0 ] || fail "usage: localai backend list"
+  [ "$#" -eq 0 ] || usage_error backend "unexpected argument: $1"
 
   [ -f "$CONF_DIR/$LOCALAI_BACKEND_FILE" ] && active="$(<"$CONF_DIR/$LOCALAI_BACKEND_FILE")"
 
@@ -79,8 +86,12 @@ backend_install_cmd() {
   local requested="${1:-}" resolved original_backend was_running=0 status=0
 
   if [ -z "$requested" ] || [ "$#" -ne 1 ]; then
-    fail "usage: localai backend install <backend>  (cpu, vulkan, rocm, openvino, sycl-fp16, sycl-fp32, cuda, auto)"
+    usage_error backend "backend install needs one backend: cpu, vulkan, rocm, openvino, sycl-fp16, sycl-fp32, cuda or auto"
   fi
+  case "$requested" in
+    auto|cpu|vulkan|rocm|openvino|sycl-fp16|sycl-fp32|cuda) ;;
+    *) usage_error backend "unknown backend: $requested (use cpu, vulkan, rocm, openvino, sycl-fp16, sycl-fp32, cuda or auto)" ;;
+  esac
 
   resolved="$requested"
   [ "$requested" = "auto" ] && resolved="$(cuda_resolve_auto_backend)"

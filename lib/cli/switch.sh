@@ -10,8 +10,13 @@ switch_cmd() {
   local requested="${1:-}" resolved backend_dir
 
   if [ -z "$requested" ] || [ "$#" -ne 1 ]; then
-    fail "usage: localai backend use <backend>  (cpu, vulkan, rocm, openvino, sycl-fp16, sycl-fp32, cuda, auto)"
+    usage_error backend "backend use needs one backend: cpu, vulkan, rocm, openvino, sycl-fp16, sycl-fp32, cuda or auto"
   fi
+
+  case "$requested" in
+    auto|cpu|vulkan|rocm|openvino|sycl-fp16|sycl-fp32|cuda) ;;
+    *) usage_error backend "unknown backend: $requested (use cpu, vulkan, rocm, openvino, sycl-fp16, sycl-fp32, cuda or auto)" ;;
+  esac
 
   resolved="$requested"
   [ "$requested" = "auto" ] && resolved="$(cuda_resolve_auto_backend)"

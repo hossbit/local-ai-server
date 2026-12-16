@@ -3,17 +3,31 @@
 models_cmd() {
   local loaded_models="" loaded_available=0 loaded_checked=0 id rel path status loaded
   local -A loaded_model_set=()
-  local -a col_model=() col_type=() col_size=() col_status=() col_file=()
-  local model_type model_bytes size_display use_color=0 loaded_count=0
+  local -a col_model=() col_type=() col_size=() col_bytes=() col_status=() col_file=()
+  local model_type model_bytes size_display use_color=0 loaded_count=0 json=0
   local w_model=5 w_type=4 w_size=4 w_status=6 i status_display
 
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      *) usage_error models "unexpected argument: $1" ;;
+    esac
+    shift
+  done
+  if [ "$json" -eq 1 ]; then
+    command -v jq >/dev/null 2>&1 || fail "jq is required for localai models --json"
+  fi
+
   if [ ! -d "$MODELS_DIR" ]; then
+    [ "$json" -eq 1 ] && { echo '[]'; return 0; }
     echo "Models directory does not exist: $MODELS_DIR"
     return 0
   fi
 
   if ! localai_has_model_entries "$MODELS_DIR"; then
+    [ "$json" -eq 1 ] && { echo '[]'; return 0; }
     echo "No GGUF models found in $MODELS_DIR"
+    echo "Add one with: localai add FILE.gguf   (or ORG/REPO:QUANT to download)"
     return 0
   fi
 
@@ -54,6 +68,7 @@ models_cmd() {
     col_model+=("$id")
     col_type+=("$model_type")
     col_size+=("$size_display")
+    col_bytes+=("$model_bytes")
     col_status+=("$status")
     col_file+=("$rel")
 
@@ -62,6 +77,14 @@ models_cmd() {
     [ "${#size_display}" -le "$w_size" ] || w_size="${#size_display}"
     [ "${#status}" -le "$w_status" ] || w_status="${#status}"
   done < <(localai_model_entries "$MODELS_DIR")
+
+  if [ "$json" -eq 1 ]; then
+    for ((i = 0; i < ${#col_model[@]}; i++)); do
+      printf '%s\t%s\t%s\t%s\t%s\n' "${col_model[i]}" "${col_type[i]}" "${col_bytes[i]:-0}" \
+        "${col_status[i]}" "${col_file[i]}"
+    done | jq -Rn '[inputs | split("\t") | {model: .[0], type: .[1], size_bytes: (.[2] | tonumber? // 0), status: .[3], file: .[4]}]'
+    return 0
+  fi
 
   printf "%-${w_model}s  %-${w_type}s  %-${w_size}s  %-${w_status}s  %s\n" \
     "MODEL" "TYPE" "SIZE" "STATUS" "FILE"
@@ -131,9 +154,10 @@ load_one_model() {
 load_cmd() {
   local target="${1:-}" model models loaded=0 failed=0
 
-  [ -n "$target" ] || fail "usage: localai load MODEL|all"
-  [ "$#" -eq 1 ] || fail "usage: localai load MODEL|all"
+  [ -n "$target" ] || usage_error load "missing model name (or 'all')"
+  [ "$#" -eq 1 ] || usage_error load "unexpected argument: $2"
   require_api_tools
+  require_api_running
 
   if [ "$target" = "all" ]; then
     models="$(api_models)" || fail "could not list models from $(api_base_url)/v1/models"
@@ -149,8 +173,8 @@ load_cmd() {
     return "$failed"
   fi
 
-  installed_model_exists "$target" || fail "model not found: $target"
-  load_one_model "$target"
+  installed_model_exists "$target" || fail "model not found: $target (run 'localai models' for the names)"
+  load_one_model "$target" || fail "could not load $target; see 'localai logs' for the reason"
 }
 
 running_models() {
@@ -176,9 +200,10 @@ unload_one_model() {
 unload_cmd() {
   local target="${1:-}" models
 
-  [ -n "$target" ] || fail "usage: localai unload MODEL|all"
-  [ "$#" -eq 1 ] || fail "usage: localai unload MODEL|all"
+  [ -n "$target" ] || usage_error unload "missing model name (or 'all')"
+  [ "$#" -eq 1 ] || usage_error unload "unexpected argument: $2"
   require_api_tools
+  require_api_running
 
   if [ "$target" = "all" ]; then
     models="$(running_models)" || fail "could not list running models from $(api_base_url)/running"
@@ -194,7 +219,8 @@ unload_cmd() {
     return 0
   fi
 
-  unload_one_model "$target"
+  unload_one_model "$target" 2>/dev/null ||
+    fail "could not unload $target; run 'localai models' for the names and which are loaded"
 }
 
 # ui_cmd: llama-swap ships a built-in management Web UI, and proxies each

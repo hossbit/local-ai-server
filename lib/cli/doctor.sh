@@ -12,7 +12,7 @@ doctor_cmd() {
   if [ "$#" -eq 1 ] && [ "$1" = "--chat" ]; then
     chat=1
   elif [ "$#" -gt 0 ]; then
-    fail "usage: localai doctor [--chat]"
+    usage_error doctor "unexpected argument: $1"
   fi
   DOCTOR_ERRORS=0
   DOCTOR_WARNINGS=0

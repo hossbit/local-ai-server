@@ -486,6 +486,12 @@ CFG
 MODEL_COUNT=0
 # alias -> owning model ID, to drop aliases llama-swap would reject at startup.
 declare -A SEEN_ALIASES=()
+# Every model ID: llama-swap v283+ also rejects an alias equal to another
+# model's ID (the ID always wins, so the alias could never route anyway).
+declare -A KNOWN_MODEL_IDS=()
+while IFS=$'\t' read -r KNOWN_ID _; do
+  [ -z "$KNOWN_ID" ] || KNOWN_MODEL_IDS[$KNOWN_ID]=1
+done <<< "$MODEL_ENTRIES"
 while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
   [ -n "$NAME" ] || continue
   case "$NAME$MODEL_REL" in
@@ -889,7 +895,8 @@ while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
 
   if [ -n "$ALIASES" ]; then
     # llama-swap (v274+) refuses to start the whole service when an alias
-    # equals its own model ID, and every version rejects an alias used twice.
+    # equals its own model ID (v283+: any model's ID), and every version
+    # rejects an alias used twice.
     # Skip those with a warning so one bad override cannot take every model
     # offline; the first model (in discovery order) keeps a shared alias.
     ALIAS_YAML=""
@@ -905,6 +912,10 @@ while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
       esac
       if [ "$ALIAS" = "$NAME" ]; then
         echo "Warning: skipping alias for model $NAME: an alias must differ from its own model ID" >&2
+        continue
+      fi
+      if [ -n "${KNOWN_MODEL_IDS[$ALIAS]+set}" ]; then
+        echo "Warning: skipping alias $ALIAS for model $NAME: it is the ID of another model" >&2
         continue
       fi
       if [ -n "${SEEN_ALIASES[$ALIAS]+set}" ]; then
