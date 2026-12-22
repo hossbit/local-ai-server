@@ -484,6 +484,8 @@ models:
 CFG
 
 MODEL_COUNT=0
+# Models with KEEP_LOADED=1, collected for llama-swap's persistent group.
+KEPT_MODELS=()
 # alias -> owning model ID, to drop aliases llama-swap would reject at startup.
 declare -A SEEN_ALIASES=()
 # Every model ID: llama-swap v283+ also rejects an alias equal to another
@@ -568,6 +570,7 @@ while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
   LORA_SCALED=""
   SET_TEMPERATURE=""
   SET_TOP_P=""
+  KEEP_LOADED="0"
   # unset (not just reassigned) so a models.d override that declared this as
   # an array on a previous loop iteration can't leak leftover elements into
   # a model that doesn't override it -- `EXTRA_ARGS=""` alone only replaces
@@ -625,7 +628,7 @@ while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
   # SPEC_DRAFT_MODEL, SPEC_DRAFT_N_MIN, SPEC_DRAFT_DEVICE, SPEC_DRAFT_NGL,
   # SPEC_DRAFT_CACHE_TYPE_K, SPEC_DRAFT_CACHE_TYPE_V, SPEC_DRAFT_CPU_MOE,
   # SPEC_DRAFT_N_CPU_MOE, MMPROJ_URL, MMPROJ_OFFLOAD, IMAGE_MIN_TOKENS,
-  # IMAGE_MAX_TOKENS, LORA, and LORA_SCALED. THREADS, PARALLEL, BATCH_SIZE,
+  # IMAGE_MAX_TOKENS, LORA, LORA_SCALED, and KEEP_LOADED. THREADS, PARALLEL, BATCH_SIZE,
   # UBATCH_SIZE, JINJA, MLOCK, NO_MMAP, EXTRA_LLAMA_ARGS, and MTP_MODELS_DIR
   # also apply independently to each model.
   OVERRIDE_FILE="$OVERRIDES_DIR/$NAME.conf"
@@ -710,6 +713,7 @@ while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
   validate_single_line "LORA_SCALED (model $NAME)" "$LORA_SCALED"
   validate_optional_number_range "SET_TEMPERATURE (model $NAME)" "$SET_TEMPERATURE" 0 2
   validate_optional_number_range "SET_TOP_P (model $NAME)" "$SET_TOP_P" 0 1
+  validate_bool "KEEP_LOADED (model $NAME)" "$KEEP_LOADED"
 
   if ! [[ "$THREADS" =~ ^[0-9]+$ ]]; then
     echo "Error: THREADS for model $NAME must be a non-negative integer." >&2
@@ -890,6 +894,11 @@ while IFS=$'\t' read -r NAME MODEL_REL MODEL; do
     EXTRA_MODEL_YAML="$EXTRA_MODEL_YAML
     disableKeepAlives: true"
   fi
+  if [ "$KEEP_LOADED" = "1" ]; then
+    KEPT_MODELS+=("$NAME")
+    # Kept models do not expire unless their own settings give them a TTL.
+    grep -qE '^[[:space:]]*TTL=' "$OVERRIDE_FILE" 2>/dev/null || TTL=0
+  fi
   [ -z "$TTL" ] || EXTRA_MODEL_YAML="$EXTRA_MODEL_YAML
     ttl: $TTL"
 
@@ -970,6 +979,21 @@ MODELCFG
   fi
   printf '\n' >> "$CONFIG"
 done <<< "$MODEL_ENTRIES"
+
+# Loading another model leaves these running (persistent), and they can all
+# run at once (no swap). The group name stays unquoted so it is never read as
+# a model ID.
+if [ "${#KEPT_MODELS[@]}" -gt 0 ]; then
+  {
+    echo "groups:"
+    echo "  localai-keep-loaded:"
+    echo "    swap: false"
+    echo "    exclusive: false"
+    echo "    persistent: true"
+    echo "    members:"
+    printf '      - "%s"\n' "${KEPT_MODELS[@]}"
+  } >> "$CONFIG"
+fi
 
 # Commit the two output files as one unit. Each rename is atomic, but a
 # failure between them must not leave keys.yaml and config.yaml describing

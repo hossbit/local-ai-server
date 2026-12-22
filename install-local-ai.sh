@@ -474,49 +474,34 @@ echo "============================================================"
 echo
 echo "LocalAI commands:"
 echo
-echo "  Start service:"
-echo "    localai start"
+echo "  Models"
+echo "    localai search NAME        Find models on Hugging Face"
+echo "    localai add FILE.gguf      Add a model (or ORG/REPO:QUANT)"
+echo "    localai models             List models"
+echo "    localai config MODEL       Show or change its settings"
+echo "    localai remove MODEL       Remove it"
+echo "    localai load MODEL|all     Load now"
+echo "    localai unload MODEL|all   Free memory"
 echo
-echo "  Stop service:"
-echo "    localai stop"
+echo "  Server"
+echo "    localai start              Start"
+echo "    localai stop               Stop"
+echo "    localai restart            Restart"
+echo "    localai status             Check status"
+echo "    localai logs               View logs"
+echo "    localai autostart on|off   Start at boot"
 echo
-echo "  Restart service:"
-echo "    localai restart"
+echo "  Connect"
+echo "    localai connect            API address and client setup"
+echo "    localai ui                 Web dashboard"
 echo
-echo "  Check status:"
-echo "    localai status"
-echo
-echo "  Find problems:"
-echo "    localai doctor"
-echo
-echo "  View logs:"
-echo "    localai logs"
-echo
-echo "  List models:"
-echo "    localai models"
-echo
-echo "  Load models:"
-echo "    localai load MODEL"
-echo "    localai load all"
-echo
-echo "  Unload models:"
-echo "    localai unload MODEL"
-echo "    localai unload all"
-echo
-echo "  Update components:"
-echo "    localai update"
-echo
-echo "  Show versions:"
-echo "    localai version"
-echo
-echo "  Uninstall:"
-echo "    localai uninstall"
-echo
-echo "  Start at boot and keep running after logout:"
-echo "    localai autostart on"
-echo
-echo "  Disable auto-start:"
-echo "    localai autostart off"
+echo "  System"
+echo "    localai menu               Pick tasks from a numbered menu"
+echo "    localai doctor             Find problems"
+echo "    localai update             Update components"
+echo "    localai version            Show versions"
+echo "    localai uninstall          Remove LocalAI"
+echo "    localai help --all         Every command"
 echo
 echo "Helper scripts:"
 echo
@@ -553,7 +538,7 @@ if ! localai_has_model_entries "$MODELS_DIR"; then
   echo "  $MODELS_DIR"
   echo
   echo "LocalAI is installed, but chat requests will not work until you add a model."
-  echo "Download or copy a .gguf model into the models directory, then start LocalAI."
+  echo "Add one with: localai add FILE.gguf (or ORG/REPO:QUANT), then: localai start"
   echo
 fi
 echo "============================================================"

@@ -64,7 +64,64 @@ suggest_for_model() {
   fi
 }
 
+# suggest_apply MODEL: save the suggested values as the model's own settings.
+suggest_apply() {
+  local entry id path ctx gpu_layers flash cache_k cache_v backend
+  local -a settings
+
+  [ "$#" -eq 1 ] || usage_error suggest "--apply needs one model"
+  entry="$(model_entry "$1")" || fail "model not found: $1"
+  IFS=$'\t' read -r id _ path <<<"$entry"
+  backend="$(installed_backend)"
+  IFS=$'\t' read -r ctx gpu_layers flash cache_k cache_v \
+    < <(compute_model_runtime_defaults "$(localai_model_bytes "$path")" "$(system_ram_bytes)" "$(gpu_vram_bytes)" "$backend")
+  settings=("ctx_size=$ctx" "parallel=1" "flash_attn=$flash" "cache_type_k=$cache_k" "cache_type_v=$cache_v")
+  [ "$gpu_layers" = "-" ] || settings+=("n_gpu_layers=$gpu_layers")
+  printf 'Applying: %s\n' "${settings[*]}"
+  config_cmd "$id" "${settings[@]}"
+  echo "Undo with: localai config $id --reset"
+}
+
+# suggest_history [MODEL]: saved benchmark results, oldest first.
+suggest_history() {
+  local model="${1:-}" file="$CONF_DIR/benchmarks.jsonl" rows
+
+  [ "$#" -le 1 ] || usage_error suggest "--history takes at most one model"
+  command -v jq >/dev/null 2>&1 || fail "jq is required for benchmark history"
+  if [ -s "$file" ]; then
+    rows="$(jq -r --arg model "$model" 'def short(digits): if . == null then "-" else (. * digits | round) / digits end;
+      select($model == "" or .model == $model)
+      | [.date, .model, .backend, (.ctx_size // "-"), (.n_gpu_layers // "-"),
+         (.median_wall_seconds | short(100)), (.median_generation_tokens_per_second | short(10))] | @tsv' "$file")" ||
+      fail "could not read $file"
+  fi
+  if [ -z "${rows:-}" ]; then
+    echo "No saved benchmarks yet. Run: localai suggest --benchmark MODEL"
+    return 0
+  fi
+  printf 'DATE\tMODEL\tBACKEND\tCTX\tGPU_LAYERS\tSECONDS\tTOKENS/S\n%s\n' "$rows" |
+    awk -F'\t' '{ for (i = 1; i <= NF; i++) { if (length($i) > w[i]) w[i] = length($i); v[NR, i] = $i } n = NR }
+      END { for (r = 1; r <= n; r++) { line = ""; for (i = 1; i <= 7; i++) line = line sprintf("%-*s  ", w[i], v[r, i]); sub(/ +$/, "", line); print line } }'
+}
+
+# benchmark_save MODEL SUMMARY: keep the result with the settings it ran with.
+benchmark_save() {
+  local model="$1" summary="$2" cmd ctx ngl
+
+  [ -d "$CONF_DIR" ] || return 0
+  cmd="$(awk -v key="  \"$model\":" '$0 == key { f = 1; next } f && (/^  "/ || /^[^ ]/) { exit } f' "$CONFIG" 2>/dev/null)"
+  ctx="$(awk '$1 == "--ctx-size" { print $2; exit }' <<<"$cmd")"
+  ngl="$(awk '$1 == "--n-gpu-layers" { print $2; exit }' <<<"$cmd")"
+  jq -c --arg date "$(date '+%Y-%m-%d %H:%M')" --arg ctx "$ctx" --arg ngl "$ngl" \
+    'del(.samples) + {date: $date, ctx_size: $ctx, n_gpu_layers: $ngl}' <<<"$summary" \
+    >> "$CONF_DIR/benchmarks.jsonl" || echo "Warning: could not save the benchmark result." >&2
+}
+
 suggest_cmd() {
+  case "${1:-}" in
+    --apply) shift; suggest_apply "$@"; return ;;
+    --history) shift; suggest_history "$@"; return ;;
+  esac
   if [ "${1:-}" = "--benchmark" ]; then
     shift
     benchmark_cmd "$@"
@@ -72,6 +129,8 @@ suggest_cmd() {
   fi
   if [ "${1:-}" = "--help" ]; then
     echo "Usage: localai suggest [MODEL]"
+    echo "       localai suggest --apply MODEL      save the suggestion as its settings"
+    echo "       localai suggest --history [MODEL]  show saved benchmark results"
     echo "       localai suggest --benchmark MODEL [--type auto|chat|completion|embedding|reranking]"
     echo "               [--runs 1..10] [--tokens 1..4096] [--prompt-file FILE] [--json]"
     echo "Benchmarks the running service with one warm-up and repeated requests."
@@ -204,6 +263,7 @@ benchmark_cmd() (
   summary="$(jq -sc --arg model "$model" --arg backend "$backend" --arg type "$type" '
     def median: sort | if length == 0 then null else . as $a | length as $n | if $n % 2 == 1 then $a[($n/2|floor)] else ($a[$n/2-1]+$a[$n/2])/2 end end;
     {model:$model,backend:$backend,type:$type,runs:length,median_wall_seconds:(map(.wall_seconds)|median),median_generation_tokens_per_second:(map(.generation_tokens_per_second)|map(select(. != null))|median),median_prompt_tokens_per_second:(map(.prompt_tokens_per_second)|map(select(. != null))|median),samples:.}' "$samples")"
+  benchmark_save "$model" "$summary"
   if [ "$json" -eq 1 ]; then
     printf '%s\n' "$summary"
   else

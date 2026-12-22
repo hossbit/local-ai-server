@@ -184,6 +184,9 @@ localai add /data/models/MODEL.gguf                       # link a local file
 Downloads are checked against their checksum and resume when interrupted; set
 `HF_TOKEN` for gated repositories.
 
+Not sure what to download? `localai search qwen coder` lists GGUF
+repositories, and `localai add ORG/REPO` marks which files fit your GPU or RAM.
+
 Or do it by hand: Download a `.gguf` model from a source such as Hugging Face, then put it in that
 directory. After adding or removing models, reload LocalAI so it regenerates
 the config and restarts only if it changed, then list the detected models:
@@ -261,6 +264,34 @@ devices. See the wiki for per-model overrides (`models.d`), multi-GPU tuning,
 MoE CPU offload, reasoning-model tuning, multimodal `--mmproj` setup,
 speculative-decoding tuning, LoRA adapters, metrics, and startup preloading.
 
+### Remove a model or change its settings
+
+```bash
+localai remove MODEL_ID                  # linked files are kept; downloads ask first
+localai config MODEL_ID                  # show its settings
+localai config MODEL_ID ctx_size=8192 ttl=0
+localai config MODEL_ID ctx_size=        # back to the default
+localai reload                           # apply
+```
+
+`localai config --help` lists the settings. They are saved in
+`conf/models.d/<model-id>.conf`, which you can still edit by hand.
+
+To keep a model loaded while others come and go (for example embeddings next
+to a chat model):
+
+```bash
+localai config MODEL_ID keep_loaded=1
+localai reload
+```
+
+Kept models do not expire unless you also set their `ttl`, so make sure they
+fit in memory together.
+
+Vision models: `localai add` also downloads (or links) the matching
+`mmproj*.gguf` projector and puts it beside the model. If you downloaded one
+before without it, run the same `localai add` command again.
+
 ## Use the server
 
 Per-model overrides in `conf/models.d/<model-id>.conf` can set `THREADS`,
@@ -279,6 +310,9 @@ settings. Use `--type completion` for base models without a chat template,
 or `--type embedding` / `--type reranking` for those workloads. Add
 `--prompt-file FILE` to benchmark your own text.
 
+`localai suggest --apply MODEL` saves the suggested values as that model's
+settings. Benchmark results are kept; `localai suggest --history` compares them.
+
 LocalAI runs GGUF models supported by your installed llama.cpp version.
 For arbitrarily named models, set `MODEL_TYPE=chat`, `completion`, `embedding`,
 or `reranking` in their override file. `POOLING` can select an embedding pooling
@@ -293,6 +327,9 @@ localai doctor
 ```
 
 The API is available at `http://127.0.0.1:$(cat ~/ai/conf/port)/v1`.
+`localai connect` prints that address with ready-to-paste setup for curl,
+Python and OpenCode. `localai menu` lets you pick common tasks and models from
+a numbered list.
 
 ### Web UIs
 
@@ -374,7 +411,12 @@ Most users only need these:
 | `localai reload` | Rescan models and restart only if `config.yaml` would change; prints added/removed models. |
 | `localai status` | Show service, process, API, and port status. |
 | `localai autostart on` | Start at boot and keep running after logout (`off`, `status`). |
+| `localai search WORDS` | Find GGUF models on Hugging Face. |
 | `localai add SOURCE` | Link a local GGUF file or folder, or download `ORG/REPO:QUANT` from Hugging Face. |
+| `localai remove MODEL` | Remove a model; linked files are kept, downloads are deleted after asking. |
+| `localai config MODEL` | Show or change one model's settings (`KEY=VALUE`). |
+| `localai connect` | Print the API address and client setup. |
+| `localai menu` | Pick common tasks and models from a numbered menu. |
 | `localai doctor` | Find problems with the install, models, service and API. `--chat` also sends a short chat request. |
 | `localai backend` | List backends, or choose one with `localai backend use cuda`. |
 | `localai logs` | Follow the server log (`~/ai/logs/llama-swap.log`); `--no-follow` prints the end and exits, `-n N` sets the lines. |

@@ -4,17 +4,27 @@ usage() {
   cat <<EOF
 Usage: localai COMMAND
 
+Models
+  search      Find models on Hugging Face
+  add         Add a model: a local GGUF file, or ORG/REPO:QUANT from Hugging Face
+  models      List installed models
+  config      Show or change one model's settings
+  remove      Remove a model
+Server
   start       Start LocalAI
   stop        Stop LocalAI
   status      Show service and API state
-  models      List installed models
-  add         Add a model: a local GGUF file, or ORG/REPO:QUANT from Hugging Face
   logs        Follow the server log
+Connect
+  connect     Show the API address and client setup
+  ui          Open the web dashboard or a model's chat page
+System
   doctor      Find problems; --chat also tests a chat reply
   backend     List or choose the engine: cpu, vulkan, cuda, ...
   update      Update LocalAI and its engine
   help        Show this help; 'help --all' shows every command
 
+Prefer picking from a list? Run: localai menu
 First steps: localai add FILE.gguf, then localai start
 EOF
 }
@@ -23,27 +33,36 @@ usage_all() {
   cat <<EOF
 Usage: localai COMMAND
 
-Commands:
+Models
+  search      Find GGUF models on Hugging Face
+  add         Link a local GGUF file or folder, or download ORG/REPO:QUANT
+              from Hugging Face ('localai add --help')
+  models      List installed GGUF models
+  config      Show or change one model's settings (context, TTL, aliases, ...)
+  remove      Remove a model; linked files are kept, downloads are deleted
+  load        Load one model, or all installed models
+  unload      Unload one loaded model, or all loaded models
+  suggest     Suggest settings; --apply MODEL saves them
+              --benchmark MODEL measures speed; --history compares past results
+Server
   start       Start the LocalAI service
   stop        Stop the LocalAI service
   restart     Restart the LocalAI service
   reload      Rescan models and restart only if config.yaml would change
   status      Show service status
-  autostart   Start at boot and keep running after logout (on, off, status)
-  doctor      Diagnose the install, models, service and API
-              Use --chat for a chat completion round-trip
-  add         Link a local GGUF file or folder, or download ORG/REPO:QUANT
-              from Hugging Face ('localai add --help')
   logs        Follow service logs
-  models      List installed GGUF models
+  autostart   Start at boot and keep running after logout (on, off, status)
+Connect
+  connect     Show the API address and setup for curl, Python and OpenCode
   ui          Print the llama-swap Web UI URL, or a model's llama.cpp chat
               UI URL with 'localai ui MODEL'; add --open to launch a browser
               Dashboard shortcuts: --chat/--models/--logs/--performance
               --hardware/--settings/--activity: jump directly to a dashboard section
-  suggest     Suggest settings; --benchmark MODEL measures current speed
-  load        Load one model, or all installed models
-  unload      Unload one loaded model, or all loaded models
   key         Manage API keys (create, list, revoke, rotate)
+System
+  menu        Pick common tasks and models from a numbered menu
+  doctor      Diagnose the install, models, service and API
+              Use --chat for a chat completion round-trip
   backend     Manage llama.cpp backends: list, use BACKEND, install BACKEND
               (cpu, vulkan, cuda, rocm, openvino, sycl-fp16, sycl-fp32, auto)
   update      Update llama.cpp, llama-swap, and helper scripts
@@ -69,6 +88,11 @@ help_cmd() {
       if [ "$#" -eq 1 ]; then
         case "$1" in
           add) add_usage; return 0 ;;
+          search) search_usage; return 0 ;;
+          remove) remove_usage; return 0 ;;
+          config) config_usage; return 0 ;;
+          connect) connect_usage; return 0 ;;
+          menu) menu_usage; return 0 ;;
           ui) ui_usage; return 0 ;;
           suggest) suggest_cmd --help; return 0 ;;
           key) key_cmd help; return 0 ;;
@@ -82,13 +106,18 @@ help_cmd() {
 }
 
 # Every command a user can type, for suggestions and for `help COMMAND`.
-LOCALAI_COMMAND_NAMES="start stop restart reload status autostart doctor add logs models ui suggest load unload key backend update version uninstall help check switch rollback"
+LOCALAI_COMMAND_NAMES="start stop restart reload status autostart doctor add search remove config connect menu logs models ui suggest load unload key backend update version uninstall help check switch rollback"
 
 # command_usage NAME: print the usage of one command. Status 1 when NAME is
 # not a command with its own page here (add, ui, suggest, key and backend
 # print theirs themselves).
 command_usage() {
   case "$1" in
+    remove) remove_usage ;;
+    search) search_usage ;;
+    config) config_usage ;;
+    connect) connect_usage ;;
+    menu) menu_usage ;;
     start)
       cat <<'EOF'
 Usage: localai start
@@ -243,7 +272,7 @@ command_wants_help() {
     help)
       [ "$#" -eq 1 ] || return 1
       case "$command" in
-        start|stop|restart|reload|status|autostart|logs|models|doctor|check|version|update|rollback|uninstall) return 0 ;;
+        start|stop|restart|reload|status|autostart|logs|models|doctor|check|version|update|rollback|uninstall|connect|menu) return 0 ;;
       esac
       ;;
   esac

@@ -70,6 +70,8 @@ source_localai_cli_lib cli/switch.sh
 source_localai_cli_lib cli/backend.sh
 source_localai_cli_lib cli/add.sh
 source_localai_cli_lib cli/doctor.sh
+source_localai_cli_lib cli/manage.sh
+source_localai_cli_lib cli/connect.sh
 
 COMMAND="${1:-help}"
 if [ "$#" -gt 0 ]; then
@@ -104,6 +106,21 @@ case "$COMMAND" in
     ;;
   add)
     add_cmd "$@"
+    ;;
+  search)
+    search_cmd "$@"
+    ;;
+  remove)
+    remove_cmd "$@"
+    ;;
+  config)
+    config_cmd "$@"
+    ;;
+  connect)
+    connect_cmd "$@"
+    ;;
+  menu)
+    menu_cmd "$@"
     ;;
   doctor)
     doctor_cmd "$@"
